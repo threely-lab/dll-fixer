@@ -55,15 +55,17 @@ jobs:
         run: |
           LOG=app/src-tauri/cargo-build.log
           if [ -f "$LOG" ]; then
-            echo "===== cargo error/warning lines ====="
-            grep -nE 'error|warning:|cannot find|note:|panicked|failed to' "$LOG" | tail -40
+            echo "===== tail of cargo build log ====="
+            tail -40 "$LOG"
             echo "===== emit annotations ====="
-            grep -E '^error|error\[E[0-9]+\]' "$LOG" | tail -10 | while IFS= read -r line; do
-              echo "::error::${line}"
+            grep -nE 'error|panicked|cannot find|failed to|linking|note:|warning:' "$LOG" | tail -20 | while IFS= read -r line; do
+              echo "::error::${line:0:500}"
             done
+            echo "::error::(last log line) $(tail -1 "$LOG" | cut -c1-500)"
           else
             echo "::warning::cargo-build.log not found"
           fi
+          exit 0
 
       - name: Bundle NSIS installer
         working-directory: app
