@@ -37,11 +37,33 @@ jobs:
 
       - name: Build frontend
         working-directory: app
-        run: npm run build
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee ../frontend.log
 
       - name: Check Rust shell compiles
         working-directory: app/src-tauri
-        run: cargo build --release
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo build --release 2>&1 | tee cargo-build.log
+
+      - name: Surface Rust build errors
+        if: failure()
+        shell: bash
+        run: |
+          LOG=app/src-tauri/cargo-build.log
+          if [ -f "$LOG" ]; then
+            echo "===== cargo error/warning lines ====="
+            grep -nE 'error|warning:|cannot find|note:|panicked|failed to' "$LOG" | tail -40
+            echo "===== emit annotations ====="
+            grep -E '^error|error\[E[0-9]+\]' "$LOG" | tail -10 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+          else
+            echo "::warning::cargo-build.log not found"
+          fi
 
       - name: Bundle NSIS installer
         working-directory: app
@@ -72,6 +94,8 @@ jobs:
         with:
           name: DLLFixer-build-logs
           path: |
+            frontend.log
+            app/src-tauri/cargo-build.log
             tauri-nsis.log
             tauri-msi.log
 
