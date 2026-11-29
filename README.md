@@ -108,7 +108,7 @@ npm run build
 ## 离线资源与打包
 
 - `resources/` 随安装包携带；官方安装包二进制不提交到 Git，清单只记录元数据。
-- WebView2 离线安装包放在 `resources/webview2/`；目标机器已装 WebView2 时不需要额外引导。
+- WebView2 采用 Tauri `offlineInstaller` 模式：打包时内嵌 Evergreen 离线安装包，目标机器没网也能装上运行时；不需要往仓库单独放运行时安装包。
 - 打包产物由 GitHub Actions 上传为 workflow artifact；正式 Release tag 发布在后续迭代接入。
 
 ## 修复命令说明
