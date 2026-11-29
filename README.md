@@ -1,15 +1,23 @@
 # DLL Fixer
 
-Windows DLL 离线检测与修复工具，带桌面 UI。工具在不能联网的电脑上也能运行：扫描本机 DLL 和运行库状态，使用随包携带的官方离线安装包修复缺失运行库；系统 DLL 损坏走 SFC、DISM 和 Windows Update。
+Windows DLL 离线检测与修复桌面工具。工具在不能联网的电脑上运行：扫描本机 DLL 和运行库状态，使用随包携带的官方离线安装包修复缺失运行库；系统 DLL 损坏走 SFC、DISM 和 Windows Update。
+
+## 技术栈（当前版本）
+
+- **桌面外壳**：Tauri 2（Rust 壳，调用系统 WebView2，不打包 Chromium）
+- **前端**：React 18 + TypeScript + Vite
+- **后端扫描模块**：Python sidecar（`src/sidecar/api.py`），复用现有扫描、分类和离线资源查找逻辑
+- **打包流水线**：GitHub Actions `windows-latest`，生成 NSIS / MSI 安装包构件
+
+早期 PySide6 原型 UI 保留在 `src/main.py`，新界面以 `app/` 目录为准。
 
 ## 使用流程（离线场景）
 
-1. 在一台联网电脑上准备工具包：源码仓库、PyInstaller 打包脚本和 `resources/` 资源目录。
-2. 把官方 Redistributable / Runtime 离线安装包放进对应 `resources/` 子目录，并填写 `resources/manifests/installer-manifest.json` 中的版本、架构和 SHA-256。
-3. 打包生成 Windows EXE（或后续做成安装包），拷贝到目标离线电脑。
-4. 双击 EXE，工具扫描 `System32`、`SysWOW64` 和用户添加的软件目录。
-5. 缺失或损坏项分类展示；运行库缺失项调用本地缓存的官方安装包修复；系统文件损坏项提示并调用 SFC/DISM 路径。
-6. 检测结果可导出 Markdown 或 HTML 报告。
+1. 在联网电脑上从源码仓库打包，把官方 Redistributable / Runtime 离线安装包放进对应 `resources/` 子目录，并填写清单中的版本、架构和 SHA-256。
+2. 打包生成 Windows 安装包（NSIS / MSI），拷贝到目标离线电脑。
+3. 安装后启动工具，扫描 `System32`、`SysWOW64` 和用户添加的软件目录。
+4. 缺失或损坏项分类展示；运行库缺失项调用本地缓存的官方安装包修复；系统文件损坏项提示并调用 SFC/DISM 路径。
+5. 检测结果可导出 Markdown 或 HTML 报告（报告导出模块在后续迭代中接入新前端）。
 
 ## 它能做什么
 
@@ -19,7 +27,6 @@ Windows DLL 离线检测与修复工具，带桌面 UI。工具在不能联网�
 - 识别常见 VC++、DirectX、.NET 运行库缺失情况。
 - 从本地 `resources/` 目录查找对应官方离线安装包；安装包在启动前需校验版本、架构和签名。
 - 提供系统文件修复入口：`sfc /scannow`；必要时再运行 DISM。
-- 导出 Markdown 或 HTML 检测报告。
 
 ## 修复边界（重要）
 
@@ -41,56 +48,68 @@ Windows 系统 DLL 属于操作系统组件。第三方工具不应复制自带 
 
 ```text
 dll-fixer/
+├── app/                          # Tauri 2 + React + TypeScript 前端与 Rust 壳
+│   ├── src/
+│   │   ├── App.tsx
+│   │   ├── sidecar.ts            # 前端到 Python sidecar 的调用桥
+│   │   ├── types.ts
+│   │   ├── components/
+│   │   └── styles.css
+│   ├── src-tauri/
+│   │   ├── src/main.rs           # Rust 命令：sidecar_command
+│   │   ├── Cargo.toml
+│   │   └── tauri.conf.json
+│   ├── package.json
+│   └── vite.config.ts
 ├── src/
-│   ├── main.py               # PySide6 桌面 UI
-│   ├── dll_scanner.py         # DLL 扫描、问题分类、修复建议
-│   └── offline_resources.py   # 离线安装包目录查找与状态汇总
+│   ├── sidecar/api.py            # JSON stdin/stdout sidecar 入口
+│   ├── dll_scanner.py            # DLL 扫描、问题分类、修复建议
+│   ├── offline_resources.py      # 离线安装包目录查找与状态汇总
+│   └── main.py                   # 早期 PySide6 原型（保留参考）
 ├── resources/
-│   ├── vc-redist/             # VC++ 官方离线安装包
-│   ├── directx/              # DirectX End-User Runtime
-│   ├── dotnet-runtime/        # .NET Runtime 安装包
-│   ├── manifests/
-│   │   └── installer-manifest.json
+│   ├── vc-redist/
+│   ├── directx/
+│   ├── dotnet-runtime/
+│   ├── manifests/installer-manifest.json
 │   └── README.md
-├── requirements.txt
 ├── scripts/
 │   ├── run.bat
 │   └── package.bat
-└── README.md
+└── .github/workflows/build-release.yml
 ```
 
-## 运行环境
+## 开发环境
 
-- Windows 10 / Windows 11
-- Python 3.10+（仅开发打包阶段需要；目标离线电脑不需要装 Python）
-- 依赖：`PySide6`
+- Windows 10 / Windows 11（目标系统）
+- Node.js 22
+- Rust stable
+- Python 3.10+（sidecar 开发与自检；打包阶段由 CI 处理）
 
-安装依赖：
+开发模式启动：
 
 ```powershell
-python -m pip install -r requirements.txt
+scripts\run.bat
 ```
 
-启动：
+打包安装包：
 
 ```powershell
-python src\main.py
+scripts\package.bat
 ```
 
-## 打包成离线 EXE
-
-在 Windows 上安装 PyInstaller，并把 `resources/` 目录一起打进产物：
+前端单独构建检查：
 
 ```powershell
-python -m pip install pyinstaller
-pyinstaller --noconfirm --windowed --name DLLFixer --add-data "resources;resources" src\main.py
+cd app
+npm install
+npm run build
 ```
 
-生成的程序在 `dist\DLLFixer` 目录。分发前确认资源目录随 EXE 同级保留；不要把 `resources/` 里的安装包单独删掉。
+## 离线资源与打包
 
-## 后续可做：安装包形式
-
-当前产物是 PyInstaller 目录型 EXE 构件。后续可以用 Inno Setup、NSIS 或 WiX 做 Windows 安装包：安装时复制程序和 `resources/` 离线资源，可选创建开始菜单快捷方式；安装包本身仍然不下载外网 DLL。
+- `resources/` 随安装包携带；官方安装包二进制不提交到 Git，清单只记录元数据。
+- WebView2 离线安装包放在 `resources/webview2/`；目标机器已装 WebView2 时不需要额外引导。
+- 打包产物由 GitHub Actions 上传为 workflow artifact；正式 Release tag 发布在后续迭代接入。
 
 ## 修复命令说明
 
@@ -117,6 +136,5 @@ DISM /Online /Cleanup-Image /RestoreHealth
 ## 开源发布注意事项
 
 - License：当前为 MIT；第三方官方安装包和运行库文件需要单独遵守对应许可条款。
-- 仓库描述：`Offline Windows DLL health checker; official runtime installer repair and SFC/DISM guidance.`
 - 提交前在 Windows 实机跑一次扫描、官方安装包修复入口、SFC 入口和报告导出。
-- Linux 环境只能做代码自检和 UI 结构预览，不能真实扫描 Windows 系统目录。
+- Linux 环境只能做代码自检和前端构建预览，不能真实扫描 Windows 系统目录。

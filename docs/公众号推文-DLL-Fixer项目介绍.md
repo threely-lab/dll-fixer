@@ -32,19 +32,19 @@ DLL 报错一般分三类：
 离线使用分两步准备：
 
 1. 在联网电脑上从源码仓库打包，把官方运行库安装包放进 `resources/` 对应目录。
-2. 把生成的 EXE 工具包拷贝到目标离线电脑；双击运行后扫描本机，修复动作全部使用本地资源，不发起外网 DLL 下载。
+2. 把生成的安装包工具包拷贝到目标离线电脑；双击运行后扫描本机，修复动作全部使用本地资源，不发起外网 DLL 下载。
 
 ### 2. 桌面界面
 
-界面使用 Python 的 PySide6 编写，提供：
+当前版本桌面外壳采用 Tauri 2，前端使用 React 18 + TypeScript + Vite；扫描后端保留 Python sidecar，负责扫描、分类和离线资源查找。界面提供：
 
 - DLL 扫描结果列表。
 - 严重问题和提示项汇总。
-- 按类型筛选问题。
+- 运行库、损坏文件、应用目录等类型标签。
 - 官方运行库修复入口和系统修复命令入口。
-- 离线资源缓存状态和 Markdown / HTML 报告导出。
+- 离线资源缓存状态面板。
 
-用户可以添加游戏或软件安装目录，扫描该目录自带的 DLL。
+用户可以添加游戏或软件安装目录，扫描该目录自带的 DLL。报告导出模块在后续迭代中接入新前端。
 
 ### 3. 扫描与判断规则
 
@@ -79,22 +79,20 @@ DISM /Online /Cleanup-Image /RestoreHealth
 
 - 源码仓库：`https://github.com/aqiyoung/dll-fixer`
 - MIT 开源 License。
-- PySide6 桌面 UI 框架。
-- DLL 扫描、问题分类和修复建议模块。
+- Tauri 2 桌面外壳 + React 18 + TypeScript + Vite 前端。
+- Python sidecar 承载 DLL 扫描、问题分类和修复建议模块。
 - 离线资源目录规划、安装包清单元数据字段和本地安装包查找模块。
-- 报告导出功能，报告包含离线资源缓存状态。
-- Windows 打包脚本（PyInstaller），打包时带上 `resources/` 目录。
-- GitHub Actions 工作流：在 `windows-latest` 环境安装依赖，用 PyInstaller 打包 `DLLFixer.exe`，并上传构建构件。
+- GitHub Actions 工作流：在 `windows-latest` 环境安装 Node、Rust 和 Python 依赖，构建 Tauri NSIS / MSI 安装包构件，并上传 sidecar 源码快照。
 
 当前还需要在 Windows 实机验证的内容：
 
 - 真实系统目录扫描结果。
 - 官方离线安装包缓存、校验和调用修复流程。
 - 管理员权限下 SFC 入口调用。
-- PyInstaller 打包后的 EXE 启动和运行。
+- Tauri 安装包安装、启动和离线资源随包携带情况。
 - 软件目录 DLL 扫描和报告导出。
 
-> 说明：当前 Linux 构建环境只能完成代码自检和工作流配置；Windows EXE 需要由 GitHub Windows runner 或本地 Windows 打包环境生成。
+> 说明：当前 Linux 构建环境只能完成代码自检和工作流配置；Windows 安装包需要由 GitHub Windows runner 或本地 Windows 打包环境生成。
 
 ## 五、后续更新计划
 
@@ -102,7 +100,7 @@ DISM /Online /Cleanup-Image /RestoreHealth
 
 - 完善常见 VC++、DirectX、.NET 运行库识别规则。
 - 实现安装包签名、版本、架构和 SHA-256 校验，以及离线安装包缓存管理界面。
-- 评估 Inno Setup / NSIS / WiX 安装包形式，让离线工具可以直接安装到 Windows。
+- 报告导出模块接入新前端，支持 Markdown / HTML 检测报告。
 - 增加更多应用目录损坏 DLL 的检测样本。
 - 优化报告内容，补充问题原因和处理优先级。
 - 在 GitHub Actions 稳定打包后，发布可下载的 Windows 程序构件。
@@ -117,10 +115,10 @@ DISM /Online /Cleanup-Image /RestoreHealth
 - SFC 和 DISM 建议在管理员权限终端中运行。
 - 应用自带 DLL 出问题时，优先处理对应软件，不建议手动替换网上下载的文件。
 - 官方运行库安装包和 DLL 文件需要单独遵守对应厂商许可条款。
-- 离线工具包分发前，确认 `resources/` 目录随 EXE 一起拷贝，不要只复制单个 EXE。
+- 离线工具包分发前，确认 `resources/` 目录随安装包一起拷贝，不要只复制单个程序。
 
 ## 七、小结
 
-DLL Fixer 的定位是“离线先安全定位问题，再按类型走官方修复路径”：运行库用本地官方安装包修复，系统库走 SFC/DISM，应用目录问题优先修复软件。当前源码、界面模块、扫描分类、离线资源目录规划和打包流水线已经就位，后续在 Windows 实机验证并持续更新。
+DLL Fixer 的定位是“离线先安全定位问题，再按类型走官方修复路径”：运行库用本地官方安装包修复，系统库走 SFC/DISM，应用目录问题优先修复软件。当前源码、Tauri + React 界面骨架、扫描分类、离线资源目录规划和打包流水线已经就位，后续在 Windows 实机验证并持续更新。
 
-**标签：** Windows DLL 排障 离线工具 PySide6 开源工具 GitHub Actions
+**标签：** Windows DLL 排障 离线工具 Tauri React 开源工具 GitHub Actions

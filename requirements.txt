@@ -1,1 +1,2 @@
-PySide6>=6.6
+# Python sidecar runtime. The desktop shell is Tauri 2 + React + TypeScript;
+# PySide6 was the earlier prototype UI and is no longer required at runtime.

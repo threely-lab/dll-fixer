@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.spec
+
+# Node / Tauri
+node_modules/
+app/dist/
+app/src-tauri/target/
+app/src-tauri/gen/
+
+# Build output
+dist/
+build/
+*.log
+
+# Local resource binaries (manifest tracks metadata only)
+resources/vc-redist/*.exe
+resources/directx/*.exe
+resources/dotnet-runtime/*.exe
+resources/webview2/*.exe
