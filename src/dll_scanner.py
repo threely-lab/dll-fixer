@@ -5,8 +5,11 @@ Design rules:
   often repackaged, unsigned, or 32/64-bit mismatched.
 - Detect missing/corrupt runtime libraries, system directories, and
   common app-local dependencies.
-- Repair actions are limited to: system file check, runtime installer
-  detection/launch, and clear manual guidance.
+- Runtime repair uses official Redistributable/Runtime installers cached in
+  the local resources directory; the installer metadata, architecture, and
+  signature are checked before launch.
+- Windows system DLLs are OS components. They are repaired through SFC,
+  DISM, and Windows Update, not by copying bundled DLLs over system files.
 """
 
 from __future__ import annotations
@@ -20,6 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional
 
+# Common redistributable DLL families. These are repaired through official
+# installers, not by copying individual files.
 RUNTIME_DLL_PATTERNS = [
     ("VC++ 2015-2022 x64", re.compile(r"^vcruntime140(_1)?\.dll$", re.I)),
     ("VC++ 2015-2022 x64", re.compile(r"^msvcp140(_1)?\.dll$", re.I)),
@@ -39,29 +44,39 @@ SYSTEM_DIRS = [
     Path(r"C:\Windows\SysWOW64"),
 ]
 
+# Known official runtime installer family names and download pages.
+# The local resources cache may hold the matching official installer. The
+# installer must be verified by publisher signature, version, and architecture
+# before it is launched; individual VC++ DLL redistribution follows the
+# Microsoft REDIST list and license terms.
 OFFICIAL_RUNTIMES = {
     "VC++ 2015-2022 x64": {
         "installer_hint": "vc_redist.x64.exe",
+        "resource_dir": "resources/vc-redist",
         "url": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
         "note": "Microsoft Visual C++ Redistributable x64",
     },
     "VC++ 2015-2022 x86": {
         "installer_hint": "vc_redist.x86.exe",
+        "resource_dir": "resources/vc-redist",
         "url": "https://aka.ms/vs/17/release/vc_redist.x86.exe",
         "note": "Microsoft Visual C++ Redistributable x86",
     },
     "VC++ 2013": {
         "installer_hint": "vcredist_x64.exe / vcredist_x86.exe",
+        "resource_dir": "resources/vc-redist",
         "url": "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist",
         "note": "Visual C++ 2013 Redistributable",
     },
     "DirectX": {
         "installer_hint": "dxwebsetup.exe or DirectX End-User Runtime",
+        "resource_dir": "resources/directx",
         "url": "https://www.microsoft.com/download/details.aspx?id=35",
         "note": "DirectX End-User Runtime",
     },
     ".NET Runtime": {
         "installer_hint": "dotnet-runtime installer",
+        "resource_dir": "resources/dotnet-runtime",
         "url": "https://dotnet.microsoft.com/download/dotnet",
         "note": ".NET Desktop/Runtime",
     },
@@ -71,7 +86,7 @@ OFFICIAL_RUNTIMES = {
 @dataclass
 class DllIssue:
     name: str
-    kind: str
+    kind: str  # missing | corrupt | runtime_missing | system_dir_missing | app_local
     location: str
     detail: str
     severity: str = "warning"
@@ -126,6 +141,12 @@ def _detect_runtime_family(dll_name: str) -> Optional[str]:
 
 
 def _file_looks_corrupt(path: Path) -> tuple[bool, str]:
+    """Heuristic corruption check.
+
+    A real PE file starts with MZ. Empty or tiny files are suspicious.
+    This does not replace SFC/Win32 signature validation; it flags obvious
+    broken files for follow-up system repair.
+    """
     try:
         size = path.stat().st_size
         if size == 0:
@@ -157,6 +178,7 @@ def scan_system(extra_app_dirs: list[Path] | None = None) -> ScanResult:
         )
         return result
 
+    # System directories themselves.
     for directory in SYSTEM_DIRS:
         if not directory.exists():
             result.issues.append(
@@ -193,6 +215,9 @@ def scan_system(extra_app_dirs: list[Path] | None = None) -> ScanResult:
         if family:
             seen_runtime_families.add(family)
 
+    # Missing runtime families are inferred from common VC/DirectX names.
+    # This list is conservative; a missing family means the scanner did not
+    # find its core DLL in System32/SysWOW64.
     expected = ["VC++ 2015-2022 x64", "DirectX"]
     for family in expected:
         if family not in seen_runtime_families:
@@ -204,11 +229,12 @@ def scan_system(extra_app_dirs: list[Path] | None = None) -> ScanResult:
                     location="Windows System32 / SysWOW64",
                     detail=f"Core runtime DLLs for {family} were not found.",
                     severity="warning",
-                    repair=f"Install the official {family} redistributable.",
+                    repair=f"Install the official {family} redistributable from the local resources cache when available.",
                     official_url=meta.get("url", ""),
                 )
             )
 
+    # Optional app-local directories: user can add game/app folders in UI.
     for app_dir in extra_app_dirs or []:
         if not app_dir.exists():
             result.issues.append(
@@ -246,10 +272,19 @@ def sfc_command_preview() -> list[str]:
 
 
 def dism_command_preview() -> list[str]:
-    return ["DISM", "/Online", "/Cleanup-Image", "/RestoreHealth"]
+    return [
+        "DISM",
+        "/Online",
+        "/Cleanup-Image",
+        "/RestoreHealth",
+    ]
 
 
 def run_system_repair() -> dict[str, object]:
+    """Run SFC when on Windows. Returns structured status for the UI.
+
+    SFC requires elevation. On non-Windows it returns a dry-run preview.
+    """
     if not _is_windows():
         return {
             "status": "dry-run",

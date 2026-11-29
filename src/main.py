@@ -1,5 +1,14 @@
 """DLL Fixer — PySide6 desktop UI for Windows DLL health checks.
 
+Safe scope:
+- Scan system and selected app folders for missing/corrupt DLL images.
+- Repair missing VC++/DirectX/.NET runtimes through official installers cached
+  in the local resources directory, after installer metadata and signature
+  checks.
+- Repair Windows system files through SFC/DISM; system DLLs are OS components
+  and are not replaced by bundled third-party copies.
+- Export a Markdown/HTML report.
+
 This tool intentionally does not download DLL files from third-party sites.
 """
 
@@ -14,12 +23,25 @@ from typing import Optional
 from PySide6.QtCore import QThread, Signal, Qt
 from PySide6.QtGui import QFont, QDesktopServices, QColor
 from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
-    QLabel, QLineEdit, QFileDialog, QTableWidget, QTableWidgetItem, QHeaderView,
-    QProgressBar, QMessageBox, QTextEdit, QComboBox,
+    QApplication,
+    QMainWindow,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QPushButton,
+    QLabel,
+    QLineEdit,
+    QFileDialog,
+    QTableWidget,
+    QTableWidgetItem,
+    QHeaderView,
+    QProgressBar,
+    QMessageBox,
+    QTextEdit,
+    QComboBox,
 )
 
-from dll_scanner import ScanResult, scan_system, run_system_repair, OFFICIAL_RUNTIMES
+from dll_scanner import DllIssue, ScanResult, scan_system, run_system_repair, OFFICIAL_RUNTIMES
 
 APP_NAME = "DLL Fixer"
 APP_VERSION = "1.0.0"
@@ -59,6 +81,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{APP_NAME} {APP_VERSION}")
         self.resize(1120, 760)
         self.setMinimumSize(960, 640)
+
         self._build_ui()
         self._apply_style()
 
@@ -74,11 +97,14 @@ class MainWindow(QMainWindow):
         title.setAlignment(Qt.AlignCenter)
         layout.addWidget(title)
 
-        subtitle = QLabel("只检测系统库、运行库和应用目录；不从第三方网站下载单个 DLL，避免覆盖错架构或引入不安全文件。")
+        subtitle = QLabel(
+            "检测系统库、运行库和应用目录；运行库通过官方离线安装包修复，系统库走 SFC/DISM，不从第三方网站下载单个 DLL。"
+        )
         subtitle.setWordWrap(True)
         subtitle.setAlignment(Qt.AlignCenter)
         layout.addWidget(subtitle)
 
+        # App folder row
         folder_row = QHBoxLayout()
         self.folder_input = QLineEdit()
         self.folder_input.setPlaceholderText("可选：添加游戏或软件安装目录，扫描其自带 DLL")
@@ -91,24 +117,29 @@ class MainWindow(QMainWindow):
         folder_row.addWidget(add_folder)
         layout.addLayout(folder_row)
 
+        # Action row
         action_row = QHBoxLayout()
         self.scan_btn = QPushButton("开始检测")
         self.scan_btn.setObjectName("primaryButton")
         self.scan_btn.clicked.connect(self._start_scan)
+
         self.repair_btn = QPushButton("运行系统文件修复 (SFC)")
         self.repair_btn.setObjectName("secondaryButton")
         self.repair_btn.clicked.connect(self._start_repair)
         self.repair_btn.setEnabled(False)
+
         self.export_btn = QPushButton("导出报告")
         self.export_btn.setObjectName("secondaryButton")
         self.export_btn.clicked.connect(self._export_report)
         self.export_btn.setEnabled(False)
+
         action_row.addWidget(self.scan_btn)
         action_row.addWidget(self.repair_btn)
         action_row.addWidget(self.export_btn)
         action_row.addStretch(1)
         layout.addLayout(action_row)
 
+        # Summary cards
         summary_row = QHBoxLayout()
         self.card_total = self._summary_card("扫描 DLL", "0")
         self.card_critical = self._summary_card("严重问题", "0")
@@ -120,6 +151,7 @@ class MainWindow(QMainWindow):
         summary_row.addWidget(self.card_runtime)
         layout.addLayout(summary_row)
 
+        # Filter
         filter_row = QHBoxLayout()
         filter_row.addWidget(QLabel("筛选："))
         self.filter_combo = QComboBox()
@@ -129,6 +161,7 @@ class MainWindow(QMainWindow):
         filter_row.addStretch(1)
         layout.addLayout(filter_row)
 
+        # Table
         self.table = QTableWidget(0, 7)
         self.table.setHorizontalHeaderLabels(["DLL / 项目", "类型", "位置", "问题说明", "级别", "修复建议", "官方链接"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
@@ -136,6 +169,7 @@ class MainWindow(QMainWindow):
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         layout.addWidget(self.table, 1)
 
+        # Progress and log
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
@@ -180,6 +214,7 @@ class MainWindow(QMainWindow):
         self.progress.setValue(10)
         self.log.clear()
         self.log.append("开始扫描系统 DLL 与应用目录……")
+
         self.scan_worker = ScanWorker(self.app_dirs)
         self.scan_worker.finished.connect(self._on_scan_finished)
         self.scan_worker.failed.connect(self._on_scan_failed)
@@ -206,6 +241,7 @@ class MainWindow(QMainWindow):
         self.table.setRowCount(0)
         if not self.result:
             return
+
         filter_text = self.filter_combo.currentText()
         issues = self.result.issues
         if filter_text == "严重":
@@ -234,9 +270,11 @@ class MainWindow(QMainWindow):
             self.table.setItem(row, 3, QTableWidgetItem(issue.detail))
             self.table.setItem(row, 4, QTableWidgetItem(issue.severity))
             self.table.setItem(row, 5, QTableWidgetItem(issue.repair))
-            self.table.setItem(row, 6, QTableWidgetItem(issue.official_url or ""))
+            link_item = QTableWidgetItem(issue.official_url or "")
+            self.table.setItem(row, 6, link_item)
             if issue.official_url:
                 self.table.cellClicked.connect(self._open_link)
+
             if issue.severity == "critical":
                 for col in range(7):
                     self.table.item(row, col).setForeground(QColor("#b42318"))
@@ -244,12 +282,16 @@ class MainWindow(QMainWindow):
     @staticmethod
     def _kind_label(kind: str) -> str:
         return {
-            "missing": "缺失", "corrupt": "损坏", "runtime_missing": "运行库缺失",
-            "system_dir_missing": "系统目录异常", "app_local": "应用自带",
+            "missing": "缺失",
+            "corrupt": "损坏",
+            "runtime_missing": "运行库缺失",
+            "system_dir_missing": "系统目录异常",
+            "app_local": "应用自带",
         }.get(kind, kind)
 
     def _set_card(self, card: QWidget, value: str) -> None:
-        card.findChildren(QLabel)[0].setText(value)
+        label = card.findChildren(QLabel)[0]
+        label.setText(value)
 
     def _open_link(self, row: int, col: int) -> None:
         if col != 6:
@@ -277,7 +319,9 @@ class MainWindow(QMainWindow):
     def _export_report(self) -> None:
         if not self.result:
             return
-        path, _ = QFileDialog.getSaveFileName(self, "导出报告", str(Path.home() / "dll-fixer-report.md"), "Markdown (*.md);;HTML (*.html)")
+        path, _ = QFileDialog.getSaveFileName(
+            self, "导出报告", str(Path.home() / "dll-fixer-report.md"), "Markdown (*.md);;HTML (*.html)"
+        )
         if not path:
             return
         report = self._build_markdown(self.result)
@@ -288,13 +332,44 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _build_markdown(result: ScanResult) -> str:
-        lines = [f"# {APP_NAME} 报告", "", f"- 系统：{result.os_name}", f"- 架构：{result.machine_arch} / {result.python_arch}", f"- 扫描 DLL 数：{result.scanned_dlls}", f"- 严重问题：{result.critical_count}", f"- 提示项：{result.warning_count}", "", "## 问题清单", "", "| DLL / 项目 | 类型 | 位置 | 说明 | 级别 | 修复建议 | 官方链接 |", "| --- | --- | --- | --- | --- | --- | --- |"]
+        lines = [
+            f"# {APP_NAME} 报告",
+            "",
+            f"- 系统：{result.os_name}",
+            f"- 架构：{result.machine_arch} / {result.python_arch}",
+            f"- 扫描 DLL 数：{result.scanned_dlls}",
+            f"- 严重问题：{result.critical_count}",
+            f"- 提示项：{result.warning_count}",
+            "",
+            "## 问题清单",
+            "",
+            "| DLL / 项目 | 类型 | 位置 | 说明 | 级别 | 修复建议 | 官方链接 |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
+        ]
         for issue in result.issues:
-            lines.append("| {name} | {kind} | {loc} | {detail} | {sev} | {repair} | {url} |".format(
-                name=issue.name.replace("|", "/"), kind=MainWindow._kind_label(issue.kind),
-                loc=issue.location.replace("|", "/"), detail=issue.detail.replace("|", "/"),
-                sev=issue.severity, repair=issue.repair.replace("|", "/"), url=issue.official_url))
-        lines += ["", "## 安全修复原则", "", "1. 不下载第三方 DLL 站点的单个文件；优先安装官方运行库。", "2. 系统文件损坏先运行 `sfc /scannow`，必要时再运行 DISM `/Online /Cleanup-Image /RestoreHealth`。", "3. 应用目录 DLL 异常时，优先重装或修复对应软件。", "", "## 官方运行库入口", ""]
+            lines.append(
+                "| {name} | {kind} | {loc} | {detail} | {sev} | {repair} | {url} |".format(
+                    name=issue.name.replace("|", "/"),
+                    kind=MainWindow._kind_label(issue.kind),
+                    loc=issue.location.replace("|", "/"),
+                    detail=issue.detail.replace("|", "/"),
+                    sev=issue.severity,
+                    repair=issue.repair.replace("|", "/"),
+                    url=issue.official_url,
+                )
+            )
+        lines += [
+            "",
+            "## 安全修复原则",
+            "",
+            "1. 不下载第三方 DLL 站点的单个文件；运行库修复使用本地缓存的官方 Redistributable/Runtime 安装包。",
+            "2. 官方安装包启动前校验版本、架构和签名；单个 VC++ DLL 的分发受 Microsoft REDIST 清单和许可条款约束。",
+            "3. Windows 系统 DLL 属于操作系统组件，损坏时先运行 `sfc /scannow`，必要时再运行 DISM `/Online /Cleanup-Image /RestoreHealth`，不由工具复制文件覆盖。",
+            "4. 应用目录 DLL 异常时，优先重装或修复对应软件。",
+            "",
+            "## 官方运行库入口",
+            "",
+        ]
         for name, meta in OFFICIAL_RUNTIMES.items():
             lines.append(f"- {name}: {meta['note']} — {meta['url']}")
         return "\n".join(lines)
@@ -303,25 +378,34 @@ class MainWindow(QMainWindow):
     def _markdown_to_html(markdown: str) -> str:
         body = html.escape(markdown).replace("\n", "<br>")
         return f"""<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>DLL Fixer Report</title>
-<style>body{{font-family:'Microsoft YaHei UI',sans-serif;margin:32px;line-height:1.7;color:#101828}}table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #d0d5dd;padding:8px}}</style></head><body>{body}</body></html>"""
+<style>body{{font-family:'Microsoft YaHei UI',sans-serif;margin:32px;line-height:1.7;color:#101828}}
+table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #d0d5dd;padding:8px}}
+</style></head><body>{body}</body></html>"""
 
     def _apply_style(self) -> None:
-        self.setStyleSheet("""
+        self.setStyleSheet(
+            """
             QMainWindow { background: #f5f7fb; }
             QLabel { color: #101828; }
             #cardValue { font-size: 22px; font-weight: 700; color: #175cd3; }
             #cardLabel { color: #475467; }
             #summaryCard { background: white; border: 1px solid #e4e7ec; border-radius: 16px; }
-            QPushButton { background: white; border: 1px solid #d0d5dd; border-radius: 10px; padding: 10px 16px; font-weight: 600; color: #101828; }
+            QPushButton {
+                background: white; border: 1px solid #d0d5dd; border-radius: 10px;
+                padding: 10px 16px; font-weight: 600; color: #101828;
+            }
             QPushButton:hover { background: #f2f4f7; }
             #primaryButton { background: #175cd3; color: white; border: none; }
             #primaryButton:hover { background: #154eaf; }
             #secondaryButton { background: #ffffff; }
-            QLineEdit, QComboBox, QTextEdit, QTableWidget { background: white; border: 1px solid #d0d5dd; border-radius: 10px; padding: 8px; }
+            QLineEdit, QComboBox, QTextEdit, QTableWidget {
+                background: white; border: 1px solid #d0d5dd; border-radius: 10px; padding: 8px;
+            }
             QHeaderView::section { background: #f2f4f7; font-weight: 600; }
             QProgressBar { border: 1px solid #d0d5dd; border-radius: 10px; background: white; }
             QProgressBar::chunk { background: #175cd3; border-radius: 10px; }
-        """)
+            """
+        )
 
 
 def main() -> int:
