@@ -1,0 +1,40 @@
+{
+  "runtimes": [
+    {
+      "family": "VC++ 2015-2022 x64",
+      "file": "vc_redist.x64.exe",
+      "arch": "x64",
+      "version": "",
+      "publisher": "Microsoft Corporation",
+      "source_url": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+      "sha256": ""
+    },
+    {
+      "family": "VC++ 2015-2022 x86",
+      "file": "vc_redist.x86.exe",
+      "arch": "x86",
+      "version": "",
+      "publisher": "Microsoft Corporation",
+      "source_url": "https://aka.ms/vs/17/release/vc_redist.x86.exe",
+      "sha256": ""
+    },
+    {
+      "family": "DirectX",
+      "file": "directx-end-user-runtime.exe",
+      "arch": "neutral",
+      "version": "",
+      "publisher": "Microsoft Corporation",
+      "source_url": "https://www.microsoft.com/download/details.aspx?id=35",
+      "sha256": ""
+    },
+    {
+      "family": ".NET Runtime",
+      "file": "dotnet-runtime-installer.exe",
+      "arch": "neutral",
+      "version": "",
+      "publisher": "Microsoft Corporation",
+      "source_url": "https://dotnet.microsoft.com/download/dotnet",
+      "sha256": ""
+    }
+  ]
+}
