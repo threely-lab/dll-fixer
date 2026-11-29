@@ -35,17 +35,45 @@ jobs:
         with:
           workspaces: app/src-tauri
 
-      - name: Build frontend and Tauri bundle
+      - name: Build frontend
         working-directory: app
-        run: npm run tauri build
+        run: npm run build
+
+      - name: Check Rust shell compiles
+        working-directory: app/src-tauri
+        run: cargo build --release
+
+      - name: Bundle NSIS installer
+        working-directory: app
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run tauri build -- --bundles nsis 2>&1 | tee ../tauri-nsis.log
+
+      - name: Bundle MSI installer
+        working-directory: app
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run tauri build -- --bundles msi 2>&1 | tee ../tauri-msi.log
 
       - name: Upload installer artifacts
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: DLLFixer-windows-x64
           path: |
             app/src-tauri/target/release/bundle/nsis/*
             app/src-tauri/target/release/bundle/msi/*
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DLLFixer-build-logs
+          path: |
+            tauri-nsis.log
+            tauri-msi.log
 
       - name: Upload Python sidecar source snapshot
         uses: actions/upload-artifact@v4
