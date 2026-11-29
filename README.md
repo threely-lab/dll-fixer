@@ -109,7 +109,7 @@ npm run build
 
 - `resources/` 随安装包携带；官方安装包二进制不提交到 Git，清单只记录元数据。
 - WebView2 采用 Tauri `offlineInstaller` 模式：打包时内嵌 Evergreen 离线安装包，目标机器没网也能装上运行时；不需要往仓库单独放运行时安装包。
-- 打包产物由 GitHub Actions 上传为 workflow artifact；正式 Release tag 发布在后续迭代接入。
+- 打包产物先上传为 workflow artifact；Windows 构建成功后，流水线自动发布 GitHub Release（tag `v0.1.0`），附带 NSIS `.exe` 与 MSI `.msi` 安装包。
 
 ## 修复命令说明
 
