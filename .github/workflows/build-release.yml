@@ -27,6 +27,14 @@ jobs:
         working-directory: app
         run: npm install
 
+      - name: Generate app icon set
+        working-directory: app
+        shell: bash
+        run: |
+          set -o pipefail
+          python scripts/generate_icon.py
+          npm run tauri icon assets/app-icon.png
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
