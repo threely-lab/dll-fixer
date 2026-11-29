@@ -9,6 +9,9 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
+    watch: {
+      ignore: ["**/src-tauri/target/**", "**/node_modules/**"],
+    },
   },
   build: {
     target: "es2020",

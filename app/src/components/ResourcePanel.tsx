@@ -5,6 +5,15 @@ interface ResourcePanelProps {
 }
 
 export default function ResourcePanel({ resources }: ResourcePanelProps) {
+  if (resources.length === 0) {
+    return (
+      <section className="card empty">
+        <h2>离线资源状态</h2>
+        <p>尚未扫描；运行库离线安装包的缓存状态将在扫描后显示在这里。</p>
+      </section>
+    );
+  }
+
   return (
     <section className="card">
       <h2>离线资源状态</h2>

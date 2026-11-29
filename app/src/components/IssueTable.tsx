@@ -17,8 +17,8 @@ export default function IssueTable({ issues, formatSize }: IssueTableProps) {
   if (issues.length === 0) {
     return (
       <section className="card empty">
-        <h2>扫描结果</h2>
-        <p>未发现问题。</p>
+        <h2>问题清单</h2>
+        <p>尚未扫描。点击右上角“开始扫描”后，这里列出检测到的 DLL 缺失、损坏和运行库问题。</p>
       </section>
     );
   }
