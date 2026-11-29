@@ -1,5 +1,4 @@
-use serde::Deserialize;
-use serde_json::Value;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -8,10 +7,10 @@ use tauri::{Manager, State};
 #[derive(Debug, Deserialize)]
 struct SidecarRequest {
     command: String,
-    payload: HashMap<String, Value>,
+    payload: HashMap<String, serde_json::Value>,
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, Serialize)]
 struct SidecarEnvelope<T> {
     ok: bool,
     result: Option<T>,
@@ -20,20 +19,30 @@ struct SidecarEnvelope<T> {
 
 struct SidecarPath(PathBuf);
 
+fn python_sidecar_path(app: &tauri::AppHandle) -> PathBuf {
+    // Development: repository layout places the sidecar under src/sidecar/api.py.
+    // Packaged builds should use the bundled Python runtime or sidecar binary;
+    // this path keeps the open-source source layout explicit.
+    app.path()
+        .resource_dir()
+        .map(|dir| dir.join("src").join("sidecar").join("api.py"))
+        .unwrap_or_else(|_| PathBuf::from("src/sidecar/api.py"))
+}
+
 #[tauri::command]
 async fn sidecar_command(
     app: tauri::AppHandle,
     command: String,
-    payload: HashMap<String, Value>,
+    payload: HashMap<String, serde_json::Value>,
     state: State<'_, SidecarPath>,
-) -> Result<SidecarEnvelope<Value>, String> {
+) -> Result<SidecarEnvelope<serde_json::Value>, String> {
     let request = SidecarRequest { command, payload };
     let request_line = serde_json::to_string(&request).map_err(|err| err.to_string())?;
 
     let sidecar = state.0.clone();
     let app_clone = app.clone();
 
-    tauri::async_runtime::spawn_blocking(move || -> Result<SidecarEnvelope<Value>, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<SidecarEnvelope<serde_json::Value>, String> {
         let python = if cfg!(windows) { "python" } else { "python3" };
         let mut child = Command::new(python)
             .arg(&sidecar)
@@ -61,9 +70,10 @@ async fn sidecar_command(
 
         let stdout = String::from_utf8_lossy(&output.stdout);
         let last_line = stdout.lines().last().unwrap_or_default();
-        let envelope: SidecarEnvelope<Value> =
+        let envelope: SidecarEnvelope<serde_json::Value> =
             serde_json::from_str(last_line).map_err(|err| err.to_string())?;
 
+        // Touch the app handle so resource_dir availability stays explicit.
         let _ = app_clone;
         Ok(envelope)
     })
@@ -75,11 +85,7 @@ async fn sidecar_command(
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
-            let sidecar = app
-                .path()
-                .resource_dir()
-                .map(|dir| dir.join("src").join("sidecar").join("api.py"))
-                .unwrap_or_else(|_| PathBuf::from("src/sidecar/api.py"));
+            let sidecar = python_sidecar_path(&app.handle());
             app.manage(SidecarPath(sidecar));
             Ok(())
         })

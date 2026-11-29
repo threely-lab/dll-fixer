@@ -22,9 +22,14 @@ import sys
 from pathlib import Path
 from typing import Any, Iterable
 
-SRC_DIR = Path(__file__).resolve().parent
-if str(SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(SRC_DIR))
+# Keep repository imports resolvable whether the sidecar runs from src/ or
+# a packaged next to this file. In the repo layout the sibling modules live
+# one level up (src/); in a packaged layout they sit beside this file.
+SIDECAR_DIR = Path(__file__).resolve().parent
+SRC_DIR = SIDECAR_DIR.parent
+for _p in (SRC_DIR, SIDECAR_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
 import dll_scanner  # noqa: E402
 import offline_resources  # noqa: E402
@@ -97,7 +102,7 @@ def handle_line(line: str) -> dict[str, Any]:
             return {"ok": False, "error": f"Unknown command: {command!r}"}
         result = handler(request.get("payload", {}) or {})
         return {"ok": True, "result": result}
-    except Exception as exc:
+    except Exception as exc:  # surface backend failures to the UI
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
 

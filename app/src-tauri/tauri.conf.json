@@ -30,8 +30,8 @@
     "resources": ["../../resources/*"],
     "windows": {
       "webviewInstallMode": {
-        "type": "fixedRuntime",
-        "path": "../../resources/webview2/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+        "type": "offlineInstaller",
+        "silent": true
       }
     }
   }

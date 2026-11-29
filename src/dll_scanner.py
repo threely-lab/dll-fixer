@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional
 
+from offline_resources import find_installer
+
 # Common redistributable DLL families. These are repaired through official
 # installers, not by copying individual files.
 RUNTIME_DLL_PATTERNS = [
@@ -222,6 +224,13 @@ def scan_system(extra_app_dirs: list[Path] | None = None) -> ScanResult:
     for family in expected:
         if family not in seen_runtime_families:
             meta = OFFICIAL_RUNTIMES.get(family, {})
+            installer = find_installer(family)
+            offline_ready = bool(installer and installer.present)
+            repair = (
+                f"Run the cached official {family} installer from resources; offline repair uses the bundled installer bundle."
+                if offline_ready
+                else f"Install the official {family} redistributable; offline bundle currently has no cached installer for this family."
+            )
             result.issues.append(
                 DllIssue(
                     name=family,
@@ -229,7 +238,7 @@ def scan_system(extra_app_dirs: list[Path] | None = None) -> ScanResult:
                     location="Windows System32 / SysWOW64",
                     detail=f"Core runtime DLLs for {family} were not found.",
                     severity="warning",
-                    repair=f"Install the official {family} redistributable from the local resources cache when available.",
+                    repair=repair,
                     official_url=meta.get("url", ""),
                 )
             )
