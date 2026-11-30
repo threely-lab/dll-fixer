@@ -85,11 +85,21 @@ def _run_sfc(_payload: dict[str, Any]) -> dict[str, Any]:
     return dll_scanner.run_system_repair()
 
 
+def _run_dism(_payload: dict[str, Any]) -> dict[str, Any]:
+    return dll_scanner.run_dism()
+
+
+def _install_runtime(payload: dict[str, Any]) -> dict[str, Any]:
+    family = str(payload.get("family", ""))
+    return offline_resources.install_runtime(family)
+
 HANDLERS = {
     "scan": _scan,
     "resource_status": _resource_status,
     "sfc_preview": _sfc_preview,
     "run_sfc": _run_sfc,
+    "run_dism": _run_dism,
+    "install_runtime": _install_runtime,
 }
 
 

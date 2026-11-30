@@ -1,4 +1,4 @@
- """Offline resource layout and installer lookup for DLL Fixer.
+"""Offline resource layout and installer lookup for DLL Fixer.
 
 The repaired machine may be offline, so runtime installers are kept in the
 bundled `resources/` directory. This module locates, verifies and launches
