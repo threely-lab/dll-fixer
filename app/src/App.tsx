@@ -1,6 +1,13 @@
 import { useState } from "react";
-import { getResourceStatus, getSfcPreview, runSfc, scanSystem } from "./sidecar";
-import type { ResourceStatus, ScanResult } from "./types";
+import {
+  getResourceStatus,
+  getSfcPreview,
+  installRuntime,
+  runDism,
+  runSfc,
+  scanSystem,
+} from "./sidecar";
+import type { InstallResult, ResourceStatus, ScanResult } from "./types";
 import IssueTable from "./components/IssueTable";
 import ResourcePanel from "./components/ResourcePanel";
 
@@ -28,6 +35,8 @@ export default function App() {
   const [resources, setResources] = useState<ResourceStatus[]>([]);
   const [extraDirs, setExtraDirs] = useState("");
   const [repairMessage, setRepairMessage] = useState("");
+  const [installStatus, setInstallStatus] = useState<Record<string, InstallResult>>({});
+  const [dismMessage, setDismMessage] = useState("");
   const [commands, setCommands] = useState<{ sfc: string[]; dism: string[] }>({
     sfc: [],
     dism: [],
@@ -64,6 +73,34 @@ export default function App() {
       setRepairMessage(JSON.stringify(status, null, 2));
     } catch (exc) {
       setRepairMessage(exc instanceof Error ? exc.message : String(exc));
+    }
+  }
+
+  async function handleInstallRuntime(family: string) {
+    setInstallStatus((prev) => ({
+      ...prev,
+      [family]: { status: "pending", message: "正在校验并启动官方安装包…" },
+    }));
+    try {
+      const result = await installRuntime(family);
+      setInstallStatus((prev) => ({ ...prev, [family]: result }));
+    } catch (exc) {
+      setInstallStatus((prev) => ({
+        ...prev,
+        [family]: { status: "error", message: exc instanceof Error ? exc.message : String(exc) },
+      }));
+    }
+  }
+
+  async function handleDism() {
+    setDismMessage("正在执行 DISM 组件存储修复…");
+    try {
+      const result = await runDism();
+      const code = (result.returncode as number | undefined) ?? "—";
+      const stderr = typeof result.stderr === "string" ? result.stderr : "";
+      setDismMessage(`DISM 退出码 ${code}。${stderr ? `\n${stderr}` : ""}`);
+    } catch (exc) {
+      setDismMessage(exc instanceof Error ? exc.message : String(exc));
     }
   }
 
@@ -156,28 +193,50 @@ export default function App() {
               </section>
             )}
 
-            <IssueTable issues={result?.issues ?? []} formatSize={formatSize} />
-            <ResourcePanel resources={resources} />
+            <IssueTable
+              issues={result?.issues ?? []}
+              formatSize={formatSize}
+              onInstall={handleInstallRuntime}
+            />
+            <ResourcePanel
+              resources={resources}
+              installStatus={installStatus}
+              onInstall={handleInstallRuntime}
+            />
 
             <section className="card commands">
               <h2>系统文件修复命令</h2>
               <p>SFC：<code>{commands.sfc.join(" ") || "等待扫描后生成"}</code></p>
               <p>DISM（SFC 无法修复时使用）：<code>{commands.dism.join(" ") || "等待扫描后生成"}</code></p>
+              <button onClick={handleDism}>执行 DISM 修复</button>
+              {dismMessage && <pre className="repair-output">{dismMessage}</pre>}
             </section>
           </>
         )}
 
         {activeTab === "issues" && (
-          <IssueTable issues={result?.issues ?? []} formatSize={formatSize} />
+          <IssueTable
+            issues={result?.issues ?? []}
+            formatSize={formatSize}
+            onInstall={handleInstallRuntime}
+          />
         )}
 
-        {activeTab === "resources" && <ResourcePanel resources={resources} />}
+        {activeTab === "resources" && (
+          <ResourcePanel
+            resources={resources}
+            installStatus={installStatus}
+            onInstall={handleInstallRuntime}
+          />
+        )}
 
         {activeTab === "commands" && (
           <section className="card commands">
             <h2>系统文件修复命令</h2>
             <p>SFC：<code>{commands.sfc.join(" ") || "等待扫描后生成"}</code></p>
             <p>DISM（SFC 无法修复时使用）：<code>{commands.dism.join(" ") || "等待扫描后生成"}</code></p>
+            <button onClick={handleDism}>执行 DISM 修复</button>
+            {dismMessage && <pre className="repair-output">{dismMessage}</pre>}
           </section>
         )}
       </section>

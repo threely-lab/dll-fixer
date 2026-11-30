@@ -403,6 +403,38 @@ code {
   line-height: 1.7;
 }
 
+.install-status {
+  display: inline-flex;
+  max-width: 260px;
+  line-height: 1.5;
+  font-size: 12px;
+}
+
+.install-status-pending {
+  color: var(--muted);
+}
+
+.install-status-ok {
+  color: var(--ok);
+}
+
+.install-status-error,
+.install-status-unavailable,
+.install-status-timeout {
+  color: var(--danger);
+}
+
+.install-status-dry-run {
+  color: var(--warn);
+}
+
+.repair-output {
+  margin: 12px 0 0;
+  white-space: pre-wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 @media (max-width: 900px) {
   .app-layout {
     grid-template-columns: 1fr;
