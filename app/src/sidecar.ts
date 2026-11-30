@@ -1,5 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { InstallResult, ResourceStatus, ScanResult, SidecarEnvelope } from "./types";
+import type {
+  InstallResult,
+  RepairReport,
+  ResourceStatus,
+  ScanResult,
+  SidecarEnvelope,
+} from "./types";
 
 /**
  * Bridge to the Python sidecar. The Rust shell spawns src/sidecar/api.py and
@@ -41,4 +47,8 @@ export function runDism(): Promise<Record<string, unknown>> {
 
 export function installRuntime(family: string): Promise<InstallResult> {
   return callSidecar<InstallResult>("install_runtime", { family });
+}
+
+export function repairAll(extraDirs: string[] = []): Promise<RepairReport> {
+  return callSidecar<RepairReport>("repair_all", { extra_dirs: extraDirs });
 }

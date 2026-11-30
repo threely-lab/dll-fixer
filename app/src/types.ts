@@ -35,11 +35,44 @@ export interface ResourceStatus {
   installer: string;
 }
 
+export type RepairStatus =
+  | "pending"
+  | "ok"
+  | "error"
+  | "timeout"
+  | "unavailable"
+  | "dry-run"
+  | "warning"
+  | "unknown";
+
 export interface InstallResult {
-  status: "pending" | "ok" | "error" | "timeout" | "unavailable" | "dry-run";
+  status: RepairStatus;
   message: string;
   installer?: string;
   returncode?: number;
+}
+
+export interface RepairStep {
+  type: "runtime" | "system" | "info";
+  target: string;
+  status: RepairStatus;
+  message: string;
+  installer?: string;
+  returncode?: number;
+  warnings?: string[];
+}
+
+export interface RepairReport {
+  status: RepairStatus;
+  summary: string;
+  before: ScanResult;
+  after: ScanResult;
+  steps: RepairStep[];
+  notes: string[];
+  beforeCount: number;
+  afterCount: number;
+  fixedCount: number;
+  unresolved: DllIssue[];
 }
 
 export interface SidecarEnvelope<T> {
