@@ -70,7 +70,9 @@ async fn sidecar_command(
     tauri::async_runtime::spawn_blocking(move || -> Result<SidecarEnvelope<serde_json::Value>, String> {
         let mut command = if sidecar.extension().and_then(|ext| ext.to_str()) == Some("py") {
             let python = if cfg!(windows) { "python" } else { "python3" };
-            Command::new(python).arg(&sidecar)
+            let mut cmd = Command::new(python);
+            cmd.arg(&sidecar);
+            cmd
         } else {
             let mut binary = Command::new(&sidecar);
             if let Ok(resource_dir) = app_clone.path().resource_dir() {
@@ -94,6 +96,10 @@ async fn sidecar_command(
             let stdin = child.stdin.as_mut().expect("stdin piped");
             writeln!(stdin, "{request_line}").map_err(|err| err.to_string())?;
         }
+        // Close the stdin pipe so the sidecar sees EOF and exits after its
+        // single response. If the write end stays open, the sidecar keeps
+        // blocking on stdin and wait_with_output never returns.
+        drop(child.stdin.take());
 
         let output = child.wait_with_output().map_err(|err| err.to_string())?;
         if !output.status.success() {
