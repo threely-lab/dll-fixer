@@ -55,13 +55,13 @@ OFFICIAL_RUNTIMES = {
     "VC++ 2015-2022 x64": {
         "installer_hint": "vc_redist.x64.exe",
         "resource_dir": "resources/vc-redist",
-        "url": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+        "url": "https://aka.ms/vc14/vc_redist.x64.exe",
         "note": "Microsoft Visual C++ Redistributable x64",
     },
     "VC++ 2015-2022 x86": {
         "installer_hint": "vc_redist.x86.exe",
         "resource_dir": "resources/vc-redist",
-        "url": "https://aka.ms/vs/17/release/vc_redist.x86.exe",
+        "url": "https://aka.ms/vc14/vc_redist.x86.exe",
         "note": "Microsoft Visual C++ Redistributable x86",
     },
     "VC++ 2013": {
@@ -77,10 +77,10 @@ OFFICIAL_RUNTIMES = {
         "note": "DirectX End-User Runtime",
     },
     ".NET Runtime": {
-        "installer_hint": "dotnet-runtime installer",
+        "installer_hint": "windowsdesktop-runtime-win-x64.exe",
         "resource_dir": "resources/dotnet-runtime",
         "url": "https://dotnet.microsoft.com/download/dotnet",
-        "note": ".NET Desktop/Runtime",
+        "note": ".NET Desktop Runtime x64（WinForms / WPF 桌面应用）",
     },
 }
 
@@ -317,5 +317,34 @@ def run_system_repair() -> dict[str, object]:
         }
     except subprocess.TimeoutExpired:
         return {"status": "timeout", "message": "SFC timed out after 10 minutes."}
+    except OSError as exc:
+        return {"status": "error", "message": str(exc)}
+
+
+def run_dism() -> dict[str, object]:
+    """Run DISM component-store repair when on Windows."""
+    if not _is_windows():
+        return {
+            "status": "dry-run",
+            "commands": [dism_command_preview()],
+            "message": "Not Windows; DISM repair command is preview only.",
+        }
+
+    try:
+        proc = subprocess.run(
+            dism_command_preview(),
+            capture_output=True,
+            text=True,
+            timeout=900,
+            check=False,
+        )
+        return {
+            "status": "ok" if proc.returncode == 0 else "error",
+            "returncode": proc.returncode,
+            "stdout": proc.stdout,
+            "stderr": proc.stderr,
+        }
+    except subprocess.TimeoutExpired:
+        return {"status": "timeout", "message": "DISM timed out after 15 minutes."}
     except OSError as exc:
         return {"status": "error", "message": str(exc)}
