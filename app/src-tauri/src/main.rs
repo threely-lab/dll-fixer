@@ -36,6 +36,7 @@ fn sidecar_path(app: &tauri::AppHandle) -> PathBuf {
     let packaged = app
         .path()
         .resource_dir()
+        .ok()
         .map(|dir| {
             dir.join("resources")
                 .join("sidecar")
@@ -47,8 +48,9 @@ fn sidecar_path(app: &tauri::AppHandle) -> PathBuf {
         _ => app
             .path()
             .resource_dir()
+            .ok()
             .map(|dir| dir.join("src").join("sidecar").join("api.py"))
-            .unwrap_or_else(|_| PathBuf::from("src/sidecar/api.py")),
+            .unwrap_or_else(|| PathBuf::from("src/sidecar/api.py")),
     }
 }
 
@@ -71,7 +73,7 @@ async fn sidecar_command(
             Command::new(python).arg(&sidecar)
         } else {
             let mut binary = Command::new(&sidecar);
-            if let Some(resource_dir) = app_clone.path().resource_dir() {
+            if let Ok(resource_dir) = app_clone.path().resource_dir() {
                 binary.env(
                     "DLL_FIXER_RESOURCE_DIR",
                     resource_dir.join("resources"),
