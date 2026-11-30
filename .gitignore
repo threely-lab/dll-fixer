@@ -21,3 +21,4 @@ resources/vc-redist/*.exe
 resources/directx/*.exe
 resources/dotnet-runtime/*.exe
 resources/webview2/*.exe
+resources/sidecar/

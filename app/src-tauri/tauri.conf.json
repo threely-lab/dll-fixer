@@ -38,6 +38,7 @@
     ],
     "resources": {
       "../../resources/": "resources/",
+      "../../resources/sidecar/": "resources/sidecar/",
       "../../src/sidecar/api.py": "src/sidecar/api.py",
       "../../src/dll_scanner.py": "src/dll_scanner.py",
       "../../src/offline_resources.py": "src/offline_resources.py",

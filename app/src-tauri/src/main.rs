@@ -19,14 +19,37 @@ struct SidecarEnvelope<T> {
 
 struct SidecarPath(PathBuf);
 
-fn python_sidecar_path(app: &tauri::AppHandle) -> PathBuf {
-    // Development: repository layout places the sidecar under src/sidecar/api.py.
-    // Packaged builds should use the bundled Python runtime or sidecar binary;
-    // this path keeps the open-source source layout explicit.
-    app.path()
+#[cfg(windows)]
+fn sidecar_binary_name() -> &'static str {
+    "dll-fixer-sidecar.exe"
+}
+
+#[cfg(not(windows))]
+fn sidecar_binary_name() -> &'static str {
+    "dll-fixer-sidecar"
+}
+
+fn sidecar_path(app: &tauri::AppHandle) -> PathBuf {
+    // Packaged builds run the PyInstaller-frozen standalone sidecar binary.
+    // Development keeps the Python source entry so the local repo layout works
+    // without requiring a frozen binary to be rebuilt on every change.
+    let packaged = app
+        .path()
         .resource_dir()
-        .map(|dir| dir.join("src").join("sidecar").join("api.py"))
-        .unwrap_or_else(|_| PathBuf::from("src/sidecar/api.py"))
+        .map(|dir| {
+            dir.join("resources")
+                .join("sidecar")
+                .join(sidecar_binary_name())
+        });
+
+    match packaged {
+        Some(path) if path.exists() => path,
+        _ => app
+            .path()
+            .resource_dir()
+            .map(|dir| dir.join("src").join("sidecar").join("api.py"))
+            .unwrap_or_else(|_| PathBuf::from("src/sidecar/api.py")),
+    }
 }
 
 #[tauri::command]
@@ -43,14 +66,26 @@ async fn sidecar_command(
     let app_clone = app.clone();
 
     tauri::async_runtime::spawn_blocking(move || -> Result<SidecarEnvelope<serde_json::Value>, String> {
-        let python = if cfg!(windows) { "python" } else { "python3" };
-        let mut child = Command::new(python)
-            .arg(&sidecar)
+        let mut command = if sidecar.extension().and_then(|ext| ext.to_str()) == Some("py") {
+            let python = if cfg!(windows) { "python" } else { "python3" };
+            Command::new(python).arg(&sidecar)
+        } else {
+            let mut binary = Command::new(&sidecar);
+            if let Some(resource_dir) = app_clone.path().resource_dir() {
+                binary.env(
+                    "DLL_FIXER_RESOURCE_DIR",
+                    resource_dir.join("resources"),
+                );
+            }
+            binary
+        };
+
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|err| format!("Failed to start Python sidecar: {err}"))?;
+            .map_err(|err| format!("Failed to start sidecar: {err}"))?;
 
         {
             use std::io::Write;
@@ -73,8 +108,6 @@ async fn sidecar_command(
         let envelope: SidecarEnvelope<serde_json::Value> =
             serde_json::from_str(last_line).map_err(|err| err.to_string())?;
 
-        // Touch the app handle so resource_dir availability stays explicit.
-        let _ = app_clone;
         Ok(envelope)
     })
     .await
@@ -85,7 +118,7 @@ async fn sidecar_command(
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
-            let sidecar = python_sidecar_path(&app.handle());
+            let sidecar = sidecar_path(&app.handle());
             app.manage(SidecarPath(sidecar));
             Ok(())
         })
