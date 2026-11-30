@@ -44,6 +44,29 @@ jobs:
           curl -L --fail --retry 2 -o resources/vc-redist/vc_redist.x64.exe https://aka.ms/vc14/vc_redist.x64.exe
           curl -L --fail --retry 2 -o resources/vc-redist/vc_redist.x86.exe https://aka.ms/vc14/vc_redist.x86.exe
 
+      - name: Fill cached installer SHA-256 in manifest
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          resource_root = Path("resources")
+          manifest_path = resource_root / "manifests" / "installer-manifest.json"
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+          for entry in manifest["runtimes"]:
+            installer = resource_root / entry.get("resource_dir", "") / entry["file"]
+            if installer.exists():
+                entry["sha256"] = hashlib.sha256(installer.read_bytes()).hexdigest()
+
+          manifest_path.write_text(
+              json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
       - name: Generate app icon set
         working-directory: app
         shell: bash
