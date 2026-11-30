@@ -10,6 +10,9 @@ Commands:
     resource_status {}
     sfc_preview    {}
     run_sfc        {}
+    run_dism       {}
+    install_runtime {}
+    admin_status   {}
 
 Output envelopes:
     {"ok": true, "result": ...}
@@ -35,6 +38,13 @@ for _p in (SRC_DIR, SIDECAR_DIR):
 import dll_scanner  # noqa: E402
 import offline_resources  # noqa: E402
 import repair_orchestrator  # noqa: E402
+
+
+def _admin_status(_payload: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "isWindows": offline_resources._windows_is_windows(),
+        "isAdministrator": offline_resources.is_running_as_admin(),
+    }
 
 
 def _scan(payload: dict[str, Any]) -> dict[str, Any]:
@@ -80,6 +90,7 @@ HANDLERS = {
     "run_sfc": _run_sfc,
     "run_dism": _run_dism,
     "install_runtime": _install_runtime,
+    "admin_status": _admin_status,
 }
 
 

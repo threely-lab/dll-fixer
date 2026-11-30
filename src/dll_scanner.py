@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+import offline_resources
 from offline_resources import find_installer
 
 # Common redistributable DLL families. These are repaired through official
@@ -351,6 +352,12 @@ def run_system_repair() -> dict[str, object]:
 
     SFC requires elevation. On non-Windows it returns a dry-run preview.
     """
+    if _is_windows() and not offline_resources.is_running_as_admin():
+        return {
+            "status": "error",
+            "message": "当前进程不是管理员；SFC 需要在管理员权限下启动本工具。",
+        }
+
     if not _is_windows():
         return {
             "status": "dry-run",
@@ -380,6 +387,12 @@ def run_system_repair() -> dict[str, object]:
 
 def run_dism() -> dict[str, object]:
     """Run DISM component-store repair when on Windows."""
+    if _is_windows() and not offline_resources.is_running_as_admin():
+        return {
+            "status": "error",
+            "message": "当前进程不是管理员；DISM 需要在管理员权限下启动本工具。",
+        }
+
     if not _is_windows():
         return {
             "status": "dry-run",

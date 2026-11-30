@@ -70,6 +70,22 @@ def _is_windows() -> bool:
     return os.name == "nt" or sys.platform.startswith("win")
 
 
+def _windows_is_windows() -> bool:
+    return _is_windows()
+
+
+def is_running_as_admin() -> bool:
+    """Return True when the current Windows process has an elevated token."""
+    if not _is_windows():
+        return False
+    try:
+        import ctypes
+
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
 def _load_manifest() -> dict[str, object]:
     if not MANIFEST_PATH.exists():
         return {"runtimes": []}
@@ -206,6 +222,14 @@ def install_runtime(family: str) -> dict[str, object]:
     """Verify and launch the cached official runtime installer."""
     verification = verify_installer(family)
     installer = find_installer(family)
+
+    if _is_windows() and not is_running_as_admin():
+        return {
+            "status": "error",
+            "message": "当前进程不是管理员；运行库安装需要在管理员权限下启动本工具。",
+            "installer": verification["installer"],
+            "warnings": verification["warnings"],
+        }
 
     if not verification["ok"]:
         return {
