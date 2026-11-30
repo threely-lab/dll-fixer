@@ -231,9 +231,17 @@ def install_runtime(family: str) -> dict[str, object]:
             timeout=300,
             check=False,
         )
-        if proc.returncode == 0:
+        # VC++ installers return 3010 when a reboot is required and 1638
+        # when the same or a newer runtime is already installed; both are
+        # successful repair outcomes for the automatic pipeline.
+        if proc.returncode in (0, 3010, 1638):
             status = "ok"
-            message = f"官方运行库安装包已执行完成（退出码 {proc.returncode}）。"
+            if proc.returncode == 3010:
+                message = "运行库已修复完成；安装程序提示需要重启电脑后生效。"
+            elif proc.returncode == 1638:
+                message = "相同或更新版本的运行库已经安装，无需重复安装。"
+            else:
+                message = f"官方运行库安装包已执行完成（退出码 {proc.returncode}）。"
         else:
             status = "error"
             message = f"安装包退出码 {proc.returncode}；请查看安装程序界面返回信息。"
