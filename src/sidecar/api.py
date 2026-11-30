@@ -93,6 +93,7 @@ def _install_runtime(payload: dict[str, Any]) -> dict[str, Any]:
     family = str(payload.get("family", ""))
     return offline_resources.install_runtime(family)
 
+
 HANDLERS = {
     "scan": _scan,
     "resource_status": _resource_status,
