@@ -3,11 +3,12 @@ import {
   getResourceStatus,
   getSfcPreview,
   installRuntime,
+  repairAll,
   runDism,
   runSfc,
   scanSystem,
 } from "./sidecar";
-import type { InstallResult, ResourceStatus, ScanResult } from "./types";
+import type { InstallResult, RepairReport, ResourceStatus, ScanResult } from "./types";
 import IssueTable from "./components/IssueTable";
 import ResourcePanel from "./components/ResourcePanel";
 
@@ -27,6 +28,17 @@ const NAV_ITEMS: { key: TabKey; label: string; glyph: string }[] = [
   { key: "commands", label: "修复命令", glyph: "⌘" },
 ];
 
+const REPAIR_STATUS_LABELS: Record<string, string> = {
+  ok: "完成",
+  warning: "需复查",
+  error: "失败",
+  timeout: "超时",
+  unavailable: "缺少安装包",
+  "dry-run": "预览",
+  pending: "等待",
+  unknown: "未知",
+};
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [loading, setLoading] = useState(false);
@@ -37,6 +49,8 @@ export default function App() {
   const [repairMessage, setRepairMessage] = useState("");
   const [installStatus, setInstallStatus] = useState<Record<string, InstallResult>>({});
   const [dismMessage, setDismMessage] = useState("");
+  const [repairing, setRepairing] = useState(false);
+  const [repairReport, setRepairReport] = useState<RepairReport | null>(null);
   const [commands, setCommands] = useState<{ sfc: string[]; dism: string[] }>({
     sfc: [],
     dism: [],
@@ -104,6 +118,29 @@ export default function App() {
     }
   }
 
+  async function handleRepairAll() {
+    setRepairing(true);
+    setError("");
+    setRepairReport(null);
+    setRepairMessage("");
+    setDismMessage("");
+    try {
+      const dirs = extraDirs
+        .split(/[\n,;]+/)
+        .map((dir) => dir.trim())
+        .filter(Boolean);
+      const report = await repairAll(dirs);
+      setRepairReport(report);
+      setResult(report.after);
+      const resourceData = await getResourceStatus();
+      setResources(resourceData.resources);
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : String(exc));
+    } finally {
+      setRepairing(false);
+    }
+  }
+
   const scanned = result?.scannedDlls ?? 0;
   const critical = result?.criticalCount ?? 0;
   const warnings = result?.warningCount ?? 0;
@@ -139,10 +176,19 @@ export default function App() {
             <span className="menu-item">帮助</span>
           </div>
           <div className="top-actions">
-            <button className="primary" onClick={handleScan} disabled={loading}>
+            <button onClick={handleScan} disabled={loading || repairing}>
               {loading ? "扫描中…" : "开始扫描"}
             </button>
-            <button onClick={handleRepairSystemFiles}>修复系统文件（SFC）</button>
+            <button
+              className="primary"
+              onClick={handleRepairAll}
+              disabled={loading || repairing}
+            >
+              {repairing ? "自动修复中…" : "一键自动修复"}
+            </button>
+            <button onClick={handleRepairSystemFiles} disabled={repairing}>
+              修复系统文件（SFC）
+            </button>
           </div>
         </header>
 
@@ -150,6 +196,46 @@ export default function App() {
         {repairMessage && (
           <section className="notice info">
             <pre>{repairMessage}</pre>
+          </section>
+        )}
+
+        {repairReport && (
+          <section className="card repair-report">
+            <div className="report-head">
+              <h2>自动修复结果</h2>
+              <span className={`badge report-status-${repairReport.status}`}>
+                {REPAIR_STATUS_LABELS[repairReport.status] ?? repairReport.status}
+              </span>
+            </div>
+            <p className="report-summary-text">{repairReport.summary}</p>
+            <div className="report-counts">
+              <span>修复前：{repairReport.beforeCount} 项</span>
+              <span>复检剩余：{repairReport.afterCount} 项</span>
+              <span>本次消除：{repairReport.fixedCount} 项</span>
+            </div>
+            <ol className="repair-steps">
+              {repairReport.steps.map((step, index) => (
+                <li key={`${step.target}-${index}`}>
+                  <div className="step-title">
+                    <strong>{step.target}</strong>
+                    <span className={`badge step-status-${step.status}`}>
+                      {REPAIR_STATUS_LABELS[step.status] ?? step.status}
+                    </span>
+                  </div>
+                  <p>{step.message}</p>
+                  {step.warnings && step.warnings.length > 0 && (
+                    <p className="step-warnings">{step.warnings.join("；")}</p>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {repairReport.notes.length > 0 && (
+              <div className="report-notes">
+                {repairReport.notes.map((note) => (
+                  <p key={note}>• {note}</p>
+                ))}
+              </div>
+            )}
           </section>
         )}
 
@@ -162,7 +248,7 @@ export default function App() {
                 rows={3}
                 value={extraDirs}
                 onChange={(event) => setExtraDirs(event.target.value)}
-                placeholder="例如 D:\Games\MyGame&#10;C:\Program Files\App"
+                placeholder="例如 D:\\Games\\MyGame&#10;C:\\Program Files\\App"
               />
             </section>
 
