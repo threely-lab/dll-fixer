@@ -6,7 +6,7 @@
       "arch": "x64",
       "version": "",
       "publisher": "Microsoft Corporation",
-      "source_url": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+      "source_url": "https://aka.ms/vc14/vc_redist.x64.exe",
       "sha256": ""
     },
     {
@@ -15,12 +15,12 @@
       "arch": "x86",
       "version": "",
       "publisher": "Microsoft Corporation",
-      "source_url": "https://aka.ms/vs/17/release/vc_redist.x86.exe",
+      "source_url": "https://aka.ms/vc14/vc_redist.x86.exe",
       "sha256": ""
     },
     {
       "family": "DirectX",
-      "file": "directx-end-user-runtime.exe",
+      "file": "dxwebsetup.exe",
       "arch": "neutral",
       "version": "",
       "publisher": "Microsoft Corporation",
@@ -29,8 +29,8 @@
     },
     {
       "family": ".NET Runtime",
-      "file": "dotnet-runtime-installer.exe",
-      "arch": "neutral",
+      "file": "windowsdesktop-runtime-win-x64.exe",
+      "arch": "x64",
       "version": "",
       "publisher": "Microsoft Corporation",
       "source_url": "https://dotnet.microsoft.com/download/dotnet",

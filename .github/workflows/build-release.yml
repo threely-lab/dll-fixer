@@ -36,6 +36,14 @@ jobs:
         working-directory: app
         run: npm install
 
+      - name: Download VC++ offline redistributables
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p resources/vc-redist
+          curl -L --fail --retry 2 -o resources/vc-redist/vc_redist.x64.exe https://aka.ms/vc14/vc_redist.x64.exe
+          curl -L --fail --retry 2 -o resources/vc-redist/vc_redist.x86.exe https://aka.ms/vc14/vc_redist.x86.exe
+
       - name: Generate app icon set
         working-directory: app
         shell: bash
