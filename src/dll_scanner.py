@@ -21,7 +21,7 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Optional
 
 from offline_resources import find_installer
 
@@ -118,6 +118,35 @@ class ScanResult:
         return sum(1 for i in self.issues if i.severity == "warning")
 
 
+def issue_dict(issue: DllIssue) -> dict[str, object]:
+    return {
+        "name": issue.name,
+        "kind": issue.kind,
+        "location": issue.location,
+        "detail": issue.detail,
+        "severity": issue.severity,
+        "repair": issue.repair,
+        "officialUrl": issue.official_url,
+        "size": issue.size,
+        "archHint": issue.arch_hint,
+    }
+
+
+def scan_result_dict(result: ScanResult) -> dict[str, object]:
+    return {
+        "osName": result.os_name,
+        "osVersion": result.os_version,
+        "machineArch": result.machine_arch,
+        "pythonArch": result.python_arch,
+        "isWindows": result.is_windows,
+        "issues": [issue_dict(issue) for issue in result.issues],
+        "scannedDlls": result.scanned_dlls,
+        "notes": result.notes,
+        "criticalCount": result.critical_count,
+        "warningCount": result.warning_count,
+    }
+
+
 def _is_windows() -> bool:
     return os.name == "nt" or sys.platform.startswith("win")
 
@@ -127,19 +156,38 @@ def _arch_label() -> str:
     return f"{bits}-bit Python on {platform.machine()}"
 
 
-def _list_system_dlls() -> Iterable[Path]:
-    for directory in SYSTEM_DIRS:
-        if directory.exists():
-            for entry in directory.iterdir():
-                if entry.is_file() and entry.suffix.lower() == ".dll":
-                    yield entry
-
-
 def _detect_runtime_family(dll_name: str) -> Optional[str]:
     for family, pattern in RUNTIME_DLL_PATTERNS:
         if pattern.match(dll_name):
             return family
     return None
+
+
+def _runtime_family_for_path(dll_name: str, directory: Path) -> Optional[str]:
+    family = _detect_runtime_family(dll_name)
+    if family and family.startswith("VC++") and directory == Path(r"C:\Windows\SysWOW64"):
+        return "VC++ 2015-2022 x86"
+    return family
+
+
+def _vc_redist_installed(arch: str) -> bool:
+    """Check the VC++ 2015-2022 registry marker on Windows."""
+    if not _is_windows():
+        return False
+    try:
+        import winreg
+
+        registry_path = rf"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\{arch}"
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            registry_path,
+            0,
+            winreg.KEY_READ | winreg.KEY_WOW64_64KEY,
+        ) as key:
+            installed, _ = winreg.QueryValueEx(key, "Installed")
+            return int(installed) == 1
+    except OSError:
+        return False
 
 
 def _file_looks_corrupt(path: Path) -> tuple[bool, str]:
@@ -196,31 +244,40 @@ def scan_system(extra_app_dirs: list[Path] | None = None) -> ScanResult:
 
     seen_runtime_families: set[str] = set()
 
-    for dll_path in _list_system_dlls():
-        result.scanned_dlls += 1
-        corrupt, reason = _file_looks_corrupt(dll_path)
-        family = _detect_runtime_family(dll_path.name)
+    for directory in SYSTEM_DIRS:
+        if not directory.exists():
+            continue
+        for dll_path in directory.iterdir():
+            if not (dll_path.is_file() and dll_path.suffix.lower() == ".dll"):
+                continue
+            result.scanned_dlls += 1
+            corrupt, reason = _file_looks_corrupt(dll_path)
+            family = _runtime_family_for_path(dll_path.name, directory)
 
-        if corrupt:
-            result.issues.append(
-                DllIssue(
-                    name=dll_path.name,
-                    kind="corrupt",
-                    location=str(dll_path),
-                    detail=reason,
-                    severity="critical",
-                    repair="Run `sfc /scannow`; if SFC cannot repair, run DISM "
-                    "`/Online /Cleanup-Image /RestoreHealth`, then SFC again.",
-                    size=dll_path.stat().st_size,
+            if corrupt:
+                result.issues.append(
+                    DllIssue(
+                        name=dll_path.name,
+                        kind="corrupt",
+                        location=str(dll_path),
+                        detail=reason,
+                        severity="critical",
+                        repair="Run `sfc /scannow`; if SFC cannot repair, run DISM "
+                        "`/Online /Cleanup-Image /RestoreHealth`, then SFC again.",
+                        size=dll_path.stat().st_size,
+                    )
                 )
-            )
-        if family:
-            seen_runtime_families.add(family)
+            if family:
+                seen_runtime_families.add(family)
 
-    # Missing runtime families are inferred from common VC/DirectX names.
-    # This list is conservative; a missing family means the scanner did not
-    # find its core DLL in System32/SysWOW64.
-    expected = ["VC++ 2015-2022 x64", "DirectX"]
+    # Missing runtime families are inferred from registry markers and common
+    # VC++ DLL names. DirectX core runtime is an OS component, so it is not
+    # reported as a separately missing redistributable here.
+    expected: list[str] = []
+    if not _vc_redist_installed("x64"):
+        expected.append("VC++ 2015-2022 x64")
+    if not _vc_redist_installed("x86"):
+        expected.append("VC++ 2015-2022 x86")
     for family in expected:
         if family not in seen_runtime_families:
             meta = OFFICIAL_RUNTIMES.get(family, {})
