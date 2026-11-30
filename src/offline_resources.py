@@ -17,7 +17,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-RESOURCE_ROOT = Path(__file__).resolve().parent.parent / "resources"
+_default_resource_root = Path(__file__).resolve().parent.parent / "resources"
+RESOURCE_ROOT = Path(
+    os.environ.get("DLL_FIXER_RESOURCE_DIR", str(_default_resource_root))
+)
 
 RESOURCE_DIRS = {
     "VC++ 2015-2022 x64": RESOURCE_ROOT / "vc-redist",
