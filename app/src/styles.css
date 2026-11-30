@@ -435,6 +435,98 @@ code {
   font-size: 13px;
 }
 
+.repair-report {
+  border-color: #bfdbfe;
+}
+
+.report-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.report-head h2 {
+  margin: 0;
+}
+
+.report-summary-text {
+  margin: 0 0 16px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.report-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 18px;
+  font-weight: 600;
+}
+
+.repair-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 14px;
+}
+
+.repair-steps li p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.step-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.step-warnings {
+  font-size: 12px;
+}
+
+.report-notes {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+
+.report-notes p {
+  margin: 4px 0;
+  color: var(--muted);
+}
+
+.report-status-ok,
+.step-status-ok {
+  background: #f0fdf4;
+  color: var(--ok);
+}
+
+.report-status-warning,
+.step-status-warning,
+.step-status-unavailable {
+  background: #fffbeb;
+  color: var(--warn);
+}
+
+.report-status-error,
+.step-status-error,
+.step-status-timeout {
+  background: #fef2f2;
+  color: var(--danger);
+}
+
+.report-status-dry-run,
+.step-status-dry-run {
+  background: #eff6ff;
+  color: var(--primary);
+}
+
 @media (max-width: 900px) {
   .app-layout {
     grid-template-columns: 1fr;
