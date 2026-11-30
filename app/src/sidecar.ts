@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AdminStatus,
   InstallResult,
   RepairReport,
   ResourceStatus,
@@ -51,4 +52,8 @@ export function installRuntime(family: string): Promise<InstallResult> {
 
 export function repairAll(extraDirs: string[] = []): Promise<RepairReport> {
   return callSidecar<RepairReport>("repair_all", { extra_dirs: extraDirs });
+}
+
+export function getAdminStatus(): Promise<AdminStatus> {
+  return callSidecar<AdminStatus>("admin_status");
 }

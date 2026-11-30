@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  getAdminStatus,
   getResourceStatus,
   getSfcPreview,
   installRuntime,
@@ -8,7 +9,13 @@ import {
   runSfc,
   scanSystem,
 } from "./sidecar";
-import type { InstallResult, RepairReport, ResourceStatus, ScanResult } from "./types";
+import type {
+  AdminStatus,
+  InstallResult,
+  RepairReport,
+  ResourceStatus,
+  ScanResult,
+} from "./types";
 import IssueTable from "./components/IssueTable";
 import ResourcePanel from "./components/ResourcePanel";
 
@@ -51,6 +58,7 @@ export default function App() {
   const [dismMessage, setDismMessage] = useState("");
   const [repairing, setRepairing] = useState(false);
   const [repairReport, setRepairReport] = useState<RepairReport | null>(null);
+  const [adminStatus, setAdminStatus] = useState<AdminStatus | null>(null);
   const [commands, setCommands] = useState<{ sfc: string[]; dism: string[] }>({
     sfc: [],
     dism: [],
@@ -65,14 +73,16 @@ export default function App() {
         .split(/[\n,;]+/)
         .map((dir) => dir.trim())
         .filter(Boolean);
-      const [scan, resourceData, preview] = await Promise.all([
+      const [scan, resourceData, preview, admin] = await Promise.all([
         scanSystem(dirs),
         getResourceStatus(),
         getSfcPreview(),
+        getAdminStatus(),
       ]);
       setResult(scan);
       setResources(resourceData.resources);
       setCommands(preview);
+      setAdminStatus(admin);
     } catch (exc) {
       setError(exc instanceof Error ? exc.message : String(exc));
     } finally {
@@ -81,7 +91,7 @@ export default function App() {
   }
 
   async function handleRepairSystemFiles() {
-    setRepairMessage("正在调用 SFC；系统文件修复需要管理员权限。");
+    setRepairMessage("正在调用 SFC；应用清单已要求管理员权限，sidecar 会继承同一提权令牌。");
     try {
       const status = await runSfc();
       setRepairMessage(JSON.stringify(status, null, 2));
@@ -145,6 +155,12 @@ export default function App() {
   const critical = result?.criticalCount ?? 0;
   const warnings = result?.warningCount ?? 0;
   const arch = result?.machineArch || "—";
+  const adminMessage =
+    adminStatus && adminStatus.isWindows
+      ? adminStatus.isAdministrator
+        ? "当前已以管理员权限运行。"
+        : "当前不是管理员；SFC、DISM 和运行库安装会被拒绝。请关闭后右键“以管理员身份运行”。"
+      : "当前为非 Windows 预览环境。";
 
   return (
     <div className="app-layout">
@@ -269,6 +285,10 @@ export default function App() {
                 <span className="card-number">{arch}</span>
                 <span>系统架构</span>
               </article>
+            </section>
+
+            <section className="notes">
+              <p>• {adminMessage}</p>
             </section>
 
             {result && result.notes.length > 0 && (

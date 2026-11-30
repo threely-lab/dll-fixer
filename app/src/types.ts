@@ -35,6 +35,11 @@ export interface ResourceStatus {
   installer: string;
 }
 
+export interface AdminStatus {
+  isWindows: boolean;
+  isAdministrator: boolean;
+}
+
 export type RepairStatus =
   | "pending"
   | "ok"

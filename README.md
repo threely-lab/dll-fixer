@@ -126,7 +126,7 @@ sfc /scannow
 DISM /Online /Cleanup-Image /RestoreHealth
 ```
 
-这两个命令建议在管理员权限终端中运行。
+打包后的应用通过 Windows 应用清单声明 `requireAdministrator`，启动时弹出 UAC；Rust 主进程拉起的 sidecar 继承同一提权令牌。SFC、DISM 和运行库安装在执行前还会检查当前进程令牌；非管理员状态会直接返回明确错误，而不是让系统命令报权限拒绝。NSIS 安装模式同时设为 `perMachine`，使安装目录与系统级修复场景保持一致；该安装模式只影响安装期权限，不替代应用清单的运行期提权。MSI 的运行期权限同样由应用清单保证，安装包自身的安装目录策略不替代这一提权声明。
 
 ## 架构提示
 
