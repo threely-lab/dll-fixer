@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ResourceStatus, ScanResult, SidecarEnvelope } from "./types";
+import type { InstallResult, ResourceStatus, ScanResult, SidecarEnvelope } from "./types";
 
 /**
  * Bridge to the Python sidecar. The Rust shell spawns src/sidecar/api.py and
@@ -33,4 +33,12 @@ export function getSfcPreview(): Promise<{ sfc: string[]; dism: string[] }> {
 
 export function runSfc(): Promise<Record<string, unknown>> {
   return callSidecar<Record<string, unknown>>("run_sfc");
+}
+
+export function runDism(): Promise<Record<string, unknown>> {
+  return callSidecar<Record<string, unknown>>("run_dism");
+}
+
+export function installRuntime(family: string): Promise<InstallResult> {
+  return callSidecar<InstallResult>("install_runtime", { family });
 }

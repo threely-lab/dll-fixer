@@ -3,6 +3,7 @@ import type { DllIssue } from "../types";
 interface IssueTableProps {
   issues: DllIssue[];
   formatSize: (bytes: number) => string;
+  onInstall: (family: string) => void;
 }
 
 const KIND_LABELS: Record<DllIssue["kind"], string> = {
@@ -13,7 +14,7 @@ const KIND_LABELS: Record<DllIssue["kind"], string> = {
   app_local: "应用自带",
 };
 
-export default function IssueTable({ issues, formatSize }: IssueTableProps) {
+export default function IssueTable({ issues, formatSize, onInstall }: IssueTableProps) {
   if (issues.length === 0) {
     return (
       <section className="card empty">
@@ -50,7 +51,12 @@ export default function IssueTable({ issues, formatSize }: IssueTableProps) {
                 <td className="mono">{issue.location}</td>
                 <td>{issue.detail}</td>
                 <td>{formatSize(issue.size)}</td>
-                <td className="repair">{issue.repair}</td>
+                <td className="repair">
+                  <p>{issue.repair}</p>
+                  {issue.kind === "runtime_missing" && (
+                    <button onClick={() => onInstall(issue.name)}>安装 / 修复运行库</button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

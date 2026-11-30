@@ -35,6 +35,13 @@ export interface ResourceStatus {
   installer: string;
 }
 
+export interface InstallResult {
+  status: "pending" | "ok" | "error" | "timeout" | "unavailable" | "dry-run";
+  message: string;
+  installer?: string;
+  returncode?: number;
+}
+
 export interface SidecarEnvelope<T> {
   ok: boolean;
   result?: T;
