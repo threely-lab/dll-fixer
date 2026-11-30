@@ -83,6 +83,26 @@ jobs:
         with:
           workspaces: app/src-tauri
 
+      - name: Install PyInstaller
+        shell: bash
+        run: python -m pip install pyinstaller
+
+      - name: Freeze Python sidecar into standalone executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m PyInstaller --noconfirm --clean --onefile \
+            --name dll-fixer-sidecar \
+            --distpath resources/sidecar \
+            --workpath build/pyinstaller \
+            --specpath build \
+            --paths src \
+            --hidden-import dll_scanner \
+            --hidden-import offline_resources \
+            --hidden-import repair_orchestrator \
+            src/sidecar/api.py
+          test -f resources/sidecar/dll-fixer-sidecar.exe
+
       - name: Build frontend
         working-directory: app
         shell: bash
