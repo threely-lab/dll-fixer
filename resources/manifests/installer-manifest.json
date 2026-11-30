@@ -3,6 +3,7 @@
     {
       "family": "VC++ 2015-2022 x64",
       "file": "vc_redist.x64.exe",
+      "resource_dir": "vc-redist",
       "arch": "x64",
       "version": "",
       "publisher": "Microsoft Corporation",
@@ -12,6 +13,7 @@
     {
       "family": "VC++ 2015-2022 x86",
       "file": "vc_redist.x86.exe",
+      "resource_dir": "vc-redist",
       "arch": "x86",
       "version": "",
       "publisher": "Microsoft Corporation",
@@ -21,6 +23,7 @@
     {
       "family": "DirectX",
       "file": "dxwebsetup.exe",
+      "resource_dir": "directx",
       "arch": "neutral",
       "version": "",
       "publisher": "Microsoft Corporation",
@@ -30,6 +33,7 @@
     {
       "family": ".NET Runtime",
       "file": "windowsdesktop-runtime-win-x64.exe",
+      "resource_dir": "dotnet-runtime",
       "arch": "x64",
       "version": "",
       "publisher": "Microsoft Corporation",

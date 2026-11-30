@@ -26,7 +26,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": [
+      "nsis",
+      "msi"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -37,7 +40,8 @@
       "../../resources/": "resources/",
       "../../src/sidecar/api.py": "src/sidecar/api.py",
       "../../src/dll_scanner.py": "src/dll_scanner.py",
-      "../../src/offline_resources.py": "src/offline_resources.py"
+      "../../src/offline_resources.py": "src/offline_resources.py",
+      "../../src/repair_orchestrator.py": "src/repair_orchestrator.py"
     },
     "windows": {
       "webviewInstallMode": {
