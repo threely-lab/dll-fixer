@@ -6,6 +6,7 @@ redistribute Python logic.
 
 Commands:
     scan            {"extra_dirs": [...]}
+    repair_all      {"extra_dirs": [...]}
     resource_status {}
     sfc_preview    {}
     run_sfc        {}
@@ -33,41 +34,18 @@ for _p in (SRC_DIR, SIDECAR_DIR):
 
 import dll_scanner  # noqa: E402
 import offline_resources  # noqa: E402
-
-
-def _issue_dict(issue: dll_scanner.DllIssue) -> dict[str, Any]:
-    return {
-        "name": issue.name,
-        "kind": issue.kind,
-        "location": issue.location,
-        "detail": issue.detail,
-        "severity": issue.severity,
-        "repair": issue.repair,
-        "officialUrl": issue.official_url,
-        "size": issue.size,
-        "archHint": issue.arch_hint,
-    }
-
-
-def _scan_result_dict(result: dll_scanner.ScanResult) -> dict[str, Any]:
-    return {
-        "osName": result.os_name,
-        "osVersion": result.os_version,
-        "machineArch": result.machine_arch,
-        "pythonArch": result.python_arch,
-        "isWindows": result.is_windows,
-        "issues": [_issue_dict(issue) for issue in result.issues],
-        "scannedDlls": result.scanned_dlls,
-        "notes": result.notes,
-        "criticalCount": result.critical_count,
-        "warningCount": result.warning_count,
-    }
+import repair_orchestrator  # noqa: E402
 
 
 def _scan(payload: dict[str, Any]) -> dict[str, Any]:
     extra_dirs = [Path(item) for item in payload.get("extra_dirs", []) if item]
     result = dll_scanner.scan_system(extra_app_dirs=extra_dirs)
-    return _scan_result_dict(result)
+    return dll_scanner.scan_result_dict(result)
+
+
+def _repair_all(payload: dict[str, Any]) -> dict[str, Any]:
+    extra_dirs = [Path(item) for item in payload.get("extra_dirs", []) if item]
+    return repair_orchestrator.repair_all(extra_app_dirs=extra_dirs)
 
 
 def _resource_status(_payload: dict[str, Any]) -> dict[str, Any]:
@@ -96,6 +74,7 @@ def _install_runtime(payload: dict[str, Any]) -> dict[str, Any]:
 
 HANDLERS = {
     "scan": _scan,
+    "repair_all": _repair_all,
     "resource_status": _resource_status,
     "sfc_preview": _sfc_preview,
     "run_sfc": _run_sfc,
